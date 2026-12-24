@@ -32,7 +32,7 @@ jobs:
           done
           for file in Frameworks/*.framework; do
             binary="$file/$(basename "$file" .framework)"
-            lipo -verify_arch arm64 "$binary"
+            lipo "$binary" -verify_arch arm64
             otool -L "$binary"
           done
       - uses: actions/upload-artifact@v4
