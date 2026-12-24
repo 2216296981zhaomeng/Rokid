@@ -27,7 +27,7 @@ public final class ZwRokidNative: NSObject {
     }
 
     public static func handleOpenURL(_ url: URL) -> Bool {
-        guard driver != nil, url.scheme?.lowercased() == "tcwangagent",
+        guard driver != nil, url.scheme?.lowercased() == "mlsrokid",
               url.host?.lowercased() == "auth", url.path == "/callback" else { return false }
         call("url", url.absoluteString) { _ in }
         return true

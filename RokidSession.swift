@@ -11,6 +11,7 @@ public final class RokidSession: NSObject {
     private var listener: NSObject?
     private var pending: [String: NSObject] = [:]
     private var running = false
+    private var initialized = false
     private var connected = false
     private var sn = ""
     private var recording = false
@@ -47,9 +48,12 @@ public final class RokidSession: NSObject {
 
     private func subscribe() {
         guard subscriptions.isEmpty else { return }
-        _ = CxrClient.initialize(mode: .customView, options: .init(appDisplayName: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String))
+        if !initialized {
+            _ = CxrClient.initialize(mode: .customView, options: .init(appDisplayName: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String))
+            initialized = true
+        }
         var config = client.auth.config
-        config.callbackScheme = "tcwangAgent"
+        config.callbackScheme = "mlsrokid"
         client.auth.config = config
         client.auth.statePublisher.receive(on: DispatchQueue.main).sink { [weak self] value in
             guard let self else { return }
@@ -218,6 +222,7 @@ public final class RokidSession: NSObject {
                 }
             }) { finish(op,id,"眼镜场景关闭失败 \(error)") }
         case "release":
+            stop()
             if running { _ = client.closeCustomView(callback: nil) }
             closed()
             connected = false
