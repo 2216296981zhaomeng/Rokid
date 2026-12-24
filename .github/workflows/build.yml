@@ -1,0 +1,42 @@
+name: Build Rokid iOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build device framework
+        run: |
+          set -euo pipefail
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          xcrun swiftc -target arm64-apple-ios13.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -typecheck ZwRokidNative.swift
+          curl -fsSL --retry 3 'https://rokid-ota.oss-cn-hangzhou.aliyuncs.com/toB/Rokid_Glass/SDK/CXR-L%28iOS%29/release/RGCxrClient_1.1.1.framework.zip' -o sdk.zip
+          echo '1c48e40e1fd7a8d904113e67d380c9a5d093f363f24fbd9951f8012f91113ce8  sdk.zip' | shasum -a 256 -c -
+          ditto -xk sdk.zip sdk
+          mkdir Frameworks
+          cp -R "$(find sdk -type d -name RGCxrClient.framework | head -1)" Frameworks/
+          ruby build.rb
+          pod install
+          xcodebuild -workspace ZWRokid.xcworkspace -scheme ZWRokid -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+          for name in ZWRokid RGCoreKit CocoaLumberjack; do
+            cp -R "$(find out/Build/Products/Release-iphoneos -name "$name.framework" -type d | head -1)" Frameworks/
+          done
+          for file in Frameworks/*.framework; do
+            binary="$file/$(basename "$file" .framework)"
+            lipo -verify_arch arm64 "$binary"
+            otool -L "$binary"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rokid-iOS-arm64
+          path: Frameworks
+          retention-days: 1
